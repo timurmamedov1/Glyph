@@ -32,8 +32,8 @@ void runFile(const std::string& filename) {
         resolver.resolve(ast);
 
         Evaluator evaluator;
-        for (auto& node : ast) {
-            evaluator.evaluate(node.get());
+        for (auto& stmt : ast) {
+            evaluator.execute(*stmt);
         }
     } catch (const GlyphError& e) {
         printError(e);
@@ -48,8 +48,8 @@ void runRepl() {
     std::cout << "Glyph" << std::endl;
     std::string line;
     Evaluator evaluator;
-    // accumulate ASTs so function bodies (raw pointers) stay alive
-    std::vector<std::vector<std::unique_ptr<ASTNode>>> allAsts;
+    // accumulate ASTs so function and method decls (raw pointers) stay alive
+    std::vector<std::vector<std::unique_ptr<Stmt>>> allAsts;
 
     while (1) {
         std::cout << "> " << std::flush;
@@ -84,8 +84,8 @@ void runRepl() {
             Resolver resolver;
             resolver.resolve(ast);
 
-            for (auto& node : ast) {
-                evaluator.evaluate(node.get());
+            for (auto& stmt : ast) {
+                evaluator.execute(*stmt);
             }
             // keep the AST alive so function body pointers dont dangle
             allAsts.push_back(std::move(ast));

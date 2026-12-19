@@ -4,3 +4,4 @@ gc_test
 *.o
 *.dSYM/
 .DS_Store
+build/
