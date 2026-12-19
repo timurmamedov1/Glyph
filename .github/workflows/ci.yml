@@ -31,3 +31,16 @@ jobs:
 
       - name: run tests under sanitizers
         run: make sanitize
+
+  # every test program plus the gc unit tests under valgrind memcheck, for
+  # uninitialized reads asan cant see. stands in for msan
+  valgrind:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: install valgrind
+        run: sudo apt-get update && sudo apt-get install -y valgrind
+
+      - name: run tests under valgrind
+        run: make valgrind

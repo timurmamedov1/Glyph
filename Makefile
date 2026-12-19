@@ -28,6 +28,13 @@ glyph_san: $(SRC) $(HEADERS)
 sanitize: glyph_san
 	GLYPH=./glyph_san ./run_tests.sh
 
+# catches uninitialized reads asan misses, plus leaks. linux only
+VALGRIND = valgrind -q --error-exitcode=1 --leak-check=full --show-leak-kinds=definite,indirect --errors-for-leak-kinds=definite,indirect --track-origins=yes
+
+valgrind: $(TARGET) gc_test
+	RUNNER="$(VALGRIND)" ./run_tests.sh
+	$(VALGRIND) ./gc_test
+
 # peak memory, closures in thousands: make bench closures=1000
 closures ?= 200
 
@@ -37,4 +44,4 @@ bench: $(TARGET)
 clean:
 	rm -f $(TARGET) gc_test glyph_san
 
-.PHONY: test gctest sanitize bench clean
+.PHONY: test gctest sanitize valgrind bench clean

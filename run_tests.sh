@@ -6,6 +6,9 @@ cd "$(dirname "$0")"
 
 # make sanitize points this at the sanitizer build instead
 glyph=${GLYPH:-./glyph}
+# optional command to run each test under, make valgrind sets it. left
+# unquoted below on purpose so it splits into the command and its flags
+runner=${RUNNER:-}
 
 if [ ! -x "$glyph" ]; then
     echo "no $glyph binary, run make first"
@@ -26,7 +29,7 @@ for test in tests/*.gl; do
     fi
 
     # capture stderr too so error output regressions get caught
-    actual=$("$glyph" "$test" 2>&1)
+    actual=$($runner "$glyph" "$test" 2>&1)
 
     if [ "$actual" == "$(cat "$expected")" ]; then
         echo "PASS $name"
