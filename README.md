@@ -4,7 +4,7 @@
 
 A dynamically-typed programming language and interpreter built from scratch in C++17 using no external libraries.
 
-Built using [Crafting Interpreters](https://craftinginterpreters.com/) Part II (jlox, chapters 4–11), plus a mark-and-sweep garbage collector modeled on clox's (Part III, chapter 26).
+Built using [Crafting Interpreters](https://craftinginterpreters.com/) Part II (all of jlox), plus a mark-and-sweep garbage collector modeled on clox's (Part III, chapter 26).
 
 ## The Language
 
@@ -21,15 +21,17 @@ for (let i = 0; i < 10; i = i + 1) {
 }
 ```
 
-Glyph supports numbers, strings, booleans, null, variables, control flow, first-class functions, closures, and recursion.
+Glyph supports numbers, strings, booleans, null, variables, control flow, first-class functions, closures, recursion, classes, and multiple inheritance.
 
 ## Features
 
 - **Four stages:** source => lexer => parser => resolver => tree-walk evaluator
 - **First-class functions** with lexical closures
-- **Static resolver:** binds every variable use to its scope before anything runs, so a closure keeps the variable it captured even if a later `let` shadows it. `fn` names are visible thru their whole block (like Python), so local functions can call each other in any order. Also rejects `let a = a;` and duplicate locals
-- **Garbage collected:** a mark-and-sweep collector frees scopes once nothing can reach them, including the cycles closures create
+- **Classes:** fields, methods bound to their instance, `init` constructors, multiple inheritance with Python's method order (C3) and a cooperative `super`
+- **Static resolver:** binds every variable use to its scope before anything runs, so a closure keeps the variable it captured even if a later `let` shadows it. `fn` and `class` names are visible thru their whole block (like Python), so local functions can call each other in any order. Also rejects `let a = a;`, duplicate locals, and misplaced `return`/`this`/`super`
+- **Garbage collected:** a mark-and-sweep collector frees scopes, classes, and instances once nothing can reach them, including the cycles closures and self-referencing objects create
 - **Recursive descent parser** with precedence climbing
+- **Visitor pattern:** the resolver and evaluator are AST visitors, so a new node type doesn't compile until every pass handles it
 - **REPL** with multi-line input (brace balancing)
 - **Truthiness:** `false`, `null`, `0`, and `""` are falsy
 - **Short-circuit evaluation:** `and`/`or` return the determining value
@@ -88,6 +90,23 @@ fn makeCounter() {
 let c = makeCounter();
 print(c());  // 1
 print(c());  // 2
+
+// classes and inheritance
+class Animal {
+    fn init(name) {
+        this.name = name;
+    }
+    fn speak() {
+        return this.name + " makes a sound";
+    }
+}
+
+class Dog : Animal {
+    fn speak() {
+        return super.speak() + ", woof";
+    }
+}
+print(Dog("Rex").speak());  // Rex makes a sound, woof
 ```
 
 ### Differences from Lox
@@ -96,23 +115,25 @@ print(c());  // 2
 - `%` modulo operator
 - `0` and `""` are falsy
 - `else if` supported directly
-- No classes, no inheritance
+- Methods are declared with `fn`, like functions (Lox methods have no keyword)
+- Multiple inheritance (Lox only has single), with superclasses after a `:` like C++ instead of Lox's `<`: `class Duck : Swimmer, Flyer`
+- `fn` and `class` names are hoisted to the top of their block
 - Assignment is a statement, not an expression
 
 ## Memory Management
 
-Scopes are owned by a `Heap` and freed by a mark-and-sweep garbage collector (`src/evaluator.h`). Reference counting can't free them: a function stored in the scope it closes over points back at that scope, so the original `shared_ptr` version leaked every closure. Now memory stays flat no matter how many closures a program creates and throws away.
+Scopes, classes, and instances are owned by a `Heap` and freed by a mark-and-sweep garbage collector (`src/heap.cpp`). Reference counting can't free them: a function stored in the scope it closes over points back at that scope, and an instance can hold itself in a field, so the original `shared_ptr` version leaked every closure. Now memory stays flat no matter how many closures a program creates and throws away.
 
-- **Roots:** the current scope, the scopes that enclosing blocks and calls will return to, and scopes held only by C++ locals mid-evaluation (a call's new scope while its arguments run, the left operand of a binary operator)
-- **Mark:** an explicit gray stack instead of recursion, so a 100k-long chain of closures can't overflow the C++ stack
+- **Roots:** the current scope, the scopes that enclosing blocks and calls will return to, and objects held only by C++ locals mid-evaluation (a callee and its arguments while the rest run, the left operand of a binary operator, an instance while its method gets bound)
+- **Mark:** traces with an explicit gray stack, not recursion, so a 100k-long chain of closures or instances can't overflow the C++ stack
 - **Sweep:** frees everything unmarked, then schedules the next collection for when the live count doubles (minimum 1024)
-- **Testing:** `make sanitize` builds with `GC_STRESS`, which collects on every allocation, under ASan and UBSan, so a missing root shows up right away as a use-after-free. `make gctest` checks the heap directly: garbage gets freed while a program runs, and live closures survive. `make valgrind` reruns both under memcheck to catch uninitialized reads, which ASan can't see.
+- **Testing:** `make sanitize` builds with `GC_STRESS`, which collects on every allocation, under ASan and UBSan, so a missing root shows up right away as a use-after-free. `make gctest` checks the heap directly: garbage gets freed while a program runs, and live closures and instances survive. `make valgrind` reruns both under memcheck to catch uninitialized reads, which ASan can't see.
 - **Benchmark:** `make bench` runs `bench/closures.gl`, which creates and discards 200k closures. Peak memory goes from 85 MB on the last `shared_ptr` version (`6bd4e37`) to 2 MB with the GC (macOS, max RSS from `/usr/bin/time`). The old version grows by about 420 bytes per closure (420 MB at `closures=1000`), while the GC build stays flat (2.5 MB at 5M). To measure the old version, build that commit and run `GLYPH=path/to/old/glyph CLOSURES=1000 bench/peak_mem.sh`.
 
 ## Tech Stack
 
 - **Language:** C++17
 - **Build:** Make
-- **Architecture:** header-only (singular .cpp file since project is small enough)
-- **Memory:** mark-and-sweep GC for scopes, `unique_ptr` for the AST
+- **Architecture:** a `.h`/`.cpp` pair per stage (lexer, parser, resolver, evaluator, heap), built to object files with header dependency tracking
+- **Memory:** mark-and-sweep GC for scopes, classes, and instances, `unique_ptr` for the AST
 - **External dependencies:** none
