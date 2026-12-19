@@ -1,0 +1,156 @@
+// inheritance and super (crafting interpreters ch. 13)
+
+class Animal {
+    fn init(name) {
+        this.name = name;
+    }
+    fn speak() {
+        return this.name + " makes a sound";
+    }
+    fn describe() {
+        return "I am " + this.name;
+    }
+}
+
+class Dog : Animal {
+    fn init(name, breed) {
+        super.init(name);
+        this.breed = breed;
+    }
+    fn speak() {
+        return this.name + " barks";
+    }
+}
+
+let d = Dog("Rex", "lab");
+print(d.speak());              // Rex barks
+print(d.describe());           // I am Rex
+print(d.breed);                // lab
+
+// init is inherited too, and super skips the override
+class Puppy : Dog {
+    fn speak() {
+        return super.speak() + " softly";
+    }
+}
+let p = Puppy("Bit", "pug");
+print(p.speak());              // Bit barks softly
+print(p.describe());           // I am Bit
+
+// super starts after the class the method is declared in, not the
+// instances class, so a 3 level chain doesnt loop back to itself
+class A {
+    fn method() {
+        return "A";
+    }
+}
+class B : A {
+    fn method() {
+        return "B";
+    }
+    fn test() {
+        return super.method();
+    }
+}
+class C : B {}
+print(C().test());             // A
+print(C().method());           // B
+
+// super.method comes back bound, like any other method
+class Base {
+    fn init() {
+        this.tag = "base";
+    }
+    fn tagged() {
+        return this.tag;
+    }
+}
+class Child : Base {
+    fn getter() {
+        return super.tagged;
+    }
+}
+let g = Child().getter();
+print(g());                    // base
+
+// a subclass declared in a block, closing over a local
+{
+    let suffix = "!";
+    class Loud : Animal {
+        fn speak() {
+            return super.speak() + suffix;
+        }
+    }
+    print(Loud("Cat").speak());  // Cat makes a sound!
+}
+
+// multiple inheritance. methods are found in python's C3 order: the class,
+// then its superclasses left to right, with a shared ancestor only after
+// every class that extends it
+class Swimmer {
+    fn move() {
+        return "swims";
+    }
+    fn swim() {
+        return "swimming";
+    }
+}
+class Flyer {
+    fn move() {
+        return "flies";
+    }
+    fn fly() {
+        return "flying";
+    }
+}
+class Duck : Swimmer, Flyer {}
+let duck = Duck();
+print(duck.move());            // swims
+print(duck.swim());            // swimming
+print(duck.fly());             // flying
+
+// an override on the right branch beats the shared base, even though the
+// left branch reaches the base first
+class Shape {
+    fn name() {
+        return "shape";
+    }
+}
+class Rounded : Shape {}
+class Labeled : Shape {
+    fn name() {
+        return "labeled";
+    }
+}
+class Badge : Rounded, Labeled {}
+print(Badge().name());         // labeled
+
+// a diamond. super follows the instances order, so every init runs once
+let rootInits = 0;
+class Root {
+    fn init() {
+        rootInits = rootInits + 1;
+        this.log = "root";
+    }
+}
+class Left : Root {
+    fn init() {
+        super.init();
+        this.log = this.log + " left";
+    }
+}
+class Right : Root {
+    fn init() {
+        super.init();
+        this.log = this.log + " right";
+    }
+}
+class Bottom : Left, Right {
+    fn init() {
+        super.init();
+        this.log = this.log + " bottom";
+    }
+}
+print(Bottom().log);           // root right left bottom
+print(rootInits);              // 1
+print(Left().log);             // root left

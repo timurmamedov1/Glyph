@@ -1,0 +1,129 @@
+// classes (crafting interpreters ch. 12)
+
+class Point {
+    fn init(x, y) {
+        this.x = x;
+        this.y = y;
+    }
+
+    fn sum() {
+        return this.x + this.y;
+    }
+
+    fn moved(dx, dy) {
+        return Point(this.x + dx, this.y + dy);
+    }
+}
+
+let p = Point(1, 2);
+print(p.x);                    // 1
+print(p.sum());                // 3
+print(p.moved(10, 20).sum());  // 33
+print(p);                      // <Point instance>
+print(Point);                  // <class Point>
+print(p.sum);                  // <fn sum>
+
+// fields can be added from outside, and shadow methods
+p.z = 5;
+print(p.z);                    // 5
+p.sum = "shadowed";
+print(p.sum);                  // shadowed
+
+// methods are bound, this sticks to the instance they came from
+class Counter {
+    fn init() {
+        this.count = 0;
+    }
+    fn inc() {
+        this.count = this.count + 1;
+        return this.count;
+    }
+}
+let c = Counter();
+let inc = c.inc;
+inc();
+inc();
+print(c.count);                // 2
+
+// init returns this, from a bare return or when called directly
+class Early {
+    fn init(flag) {
+        this.flag = flag;
+        if (flag) {
+            return;
+        }
+        this.late = true;
+    }
+}
+let e = Early(true);
+print(e.flag);                 // true
+print(e.init(false) == e);     // true
+print(e.late);                 // true
+
+// no init means no args
+class Empty {}
+print(Empty());                // <Empty instance>
+
+// instances and classes compare by identity
+let a = Point(1, 2);
+print(a == a);                 // true
+print(a == Point(1, 2));       // false
+print(Point == Point);         // true
+
+// a closure inside a method still sees this
+class Greeter {
+    fn init(name) {
+        this.name = name;
+    }
+    fn greeter() {
+        fn greet() {
+            return "hi " + this.name;
+        }
+        return greet;
+    }
+}
+print(Greeter("ana").greeter()());  // hi ana
+
+// nested property chains on both sides of =
+class Box {
+    fn init(inner) {
+        this.inner = inner;
+    }
+}
+let b = Box(Box(1));
+b.inner.inner = 7;
+print(b.inner.inner);          // 7
+
+// classes are hoisted like fns, so a local fn can use one declared after it
+{
+    fn make() {
+        return Later();
+    }
+    class Later {}
+    print(make());             // <Later instance>
+}
+
+// instances that only live in c++ locals while more get allocated. these
+// matter under make sanitize, where every allocation runs the gc
+fn addX(l, r) {
+    return l.x + r.x;
+}
+print(addX(Point(1, 2), Point(3, 4)));                         // 4
+print(Point(Point(1, 2).sum(), Point(3, 4).sum()).sum());      // 10
+print(Point(5, 6).moved(1, 1).moved(1, 1).x);                  // 7
+print(Point(1, 2) == Point(1, 2));                             // false
+fn fresh() {
+    return Box(0);
+}
+fresh().inner = Point(1, 2);
+
+// an instance pointing at itself is a cycle the gc has to free
+class Node {
+    fn init() {
+        this.self = this;
+    }
+}
+for (let i = 0; i < 2000; i = i + 1) {
+    Node();
+}
+print("done");                 // done

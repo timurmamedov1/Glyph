@@ -13,7 +13,7 @@
 // fn f(a, b) { return a + b; }
 // f(1);
 
-// Return outside function (parse error):
+// Return outside function (resolver error):
 // return 5;
 
 // Local read in its own initializer (resolver error):
@@ -24,3 +24,33 @@
 
 // Local function called before its declaration has run (hoisted name, no value yet):
 // { f(); fn f() {} }
+
+// Returning a value from init (resolver error):
+// class A { fn init() { return 1; } }
+
+// this outside a class (resolver error):
+// print(this);
+
+// super in a class with no superclass (resolver error):
+// class A { fn f() { return super.f(); } }
+
+// Class inheriting from itself (resolver error):
+// class A : A {}
+
+// Superclass that isnt a class:
+// let x = 1; class A : x {}
+
+// Same superclass listed twice:
+// class A {} class B : A, A {}
+
+// No consistent method order, B already extends A so it cant come after it:
+// class A {} class B : A {} class C : A, B {}
+
+// Undefined property:
+// class A {} print(A().nope);
+
+// Property on something that isnt an instance:
+// let n = 1; print(n.x);
+
+// Invalid assignment target (parse error):
+// 1 = 2;
