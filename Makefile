@@ -28,7 +28,13 @@ glyph_san: $(SRC) $(HEADERS)
 sanitize: glyph_san
 	GLYPH=./glyph_san ./run_tests.sh
 
+# peak memory, closures in thousands: make bench closures=1000
+closures ?= 200
+
+bench: $(TARGET)
+	CLOSURES=$(closures) ./bench/peak_mem.sh
+
 clean:
 	rm -f $(TARGET) gc_test glyph_san
 
-.PHONY: test gctest sanitize clean
+.PHONY: test gctest sanitize bench clean

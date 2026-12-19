@@ -1,0 +1,22 @@
+// closure heavy program for measuring peak memory (bench/peak_mem.sh).
+// every makeCounter() call leaves a cycle behind (scope -> increment -> scope),
+// which refcounting can never free. with the gc the live set stays flat
+fn makeCounter() {
+    let count = 0;
+    fn increment() {
+        count = count + 1;
+        return count;
+    }
+    return increment;
+}
+
+// how many closures to make. peak_mem.sh rewrites this line for CLOSURES=N
+let n = 200000;
+
+let total = 0;
+for (let i = 0; i < n; i = i + 1) {
+    let c = makeCounter();
+    c();
+    total = total + c();
+}
+print(total);  // 2 * n
