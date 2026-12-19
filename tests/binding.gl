@@ -1,0 +1,62 @@
+// closures keep the variable that was in scope when they were declared, even
+// if a later let in the same block shadows it (needs the resolver, ch. 11)
+let a = "global";
+{
+    fn showA() {
+        print(a);
+    }
+    showA();   // global
+    let a = "block";
+    showA();   // global
+    print(a);  // block
+}
+
+// same for a closure over a local
+fn outer() {
+    let x = "outer";
+    fn get() {
+        return x;
+    }
+    {
+        let x = "shadow";
+        print(get());  // outer
+    }
+    return get;
+}
+print(outer()());  // outer
+
+// assignment goes to the resolved variable too, not the one that shadows it
+let count = 0;
+{
+    fn bump() {
+        count = count + 1;
+    }
+    let count = 100;
+    bump();
+    bump();
+    print(count);  // 100
+}
+print(count);  // 2
+
+// a global defined after the function is still found, globals resolve at runtime
+fn useLater() {
+    return later;
+}
+let later = "late global";
+print(useLater());  // late global
+
+// fn names are hoisted to the top of their block, so local functions can call
+// each other in any order (mutual recursion)
+fn parity(n) {
+    fn isEven(k) {
+        if (k == 0) { return true; }
+        return isOdd(k - 1);
+    }
+    fn isOdd(k) {
+        if (k == 0) { return false; }
+        return isEven(k - 1);
+    }
+    return isEven(n);
+}
+print(parity(10));  // true
+print(parity(7));   // false

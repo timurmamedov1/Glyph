@@ -41,7 +41,8 @@ public:
 class Identifier : public ASTNode {
 public:
     std::string name;
-    Identifier(int line, std::string name) : ASTNode(line), name(std::move(name)) {}
+    int depth; // scopes up from the current one, set by the resolver. -1 means global
+    Identifier(int line, std::string name) : ASTNode(line), name(std::move(name)), depth(-1) {}
 };
 
 class BinaryExpr : public ASTNode {
@@ -87,8 +88,9 @@ class Assignment : public ASTNode {
 public:
     std::string name;
     std::unique_ptr<ASTNode> value;
+    int depth; // same as Identifier::depth
     Assignment(int line, std::string name, std::unique_ptr<ASTNode> value)
-        : ASTNode(line), name(std::move(name)), value(std::move(value)) {}
+        : ASTNode(line), name(std::move(name)), value(std::move(value)), depth(-1) {}
 };
 
 // elseBranch can be a Block (else), another IfStatement (else if), or nullptr

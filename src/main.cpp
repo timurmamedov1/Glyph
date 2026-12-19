@@ -1,4 +1,5 @@
 #include "evaluator.h"
+#include "resolver.h"
 #include "parser.h"
 #include "lexer.h"
 #include "error.h"
@@ -27,6 +28,8 @@ void runFile(const std::string& filename) {
         auto tokens = lexer.tokenize();
         Parser parser(tokens);
         auto ast = parser.parse();
+        Resolver resolver;
+        resolver.resolve(ast);
 
         Evaluator evaluator;
         for (auto& node : ast) {
@@ -76,6 +79,10 @@ void runRepl() {
             auto tokens = lexer.tokenize();
             Parser parser(tokens);
             auto ast = parser.parse();
+            // fresh resolver per input. only locals get tracked and input is
+            // brace balanced, so nothing carries over between lines
+            Resolver resolver;
+            resolver.resolve(ast);
 
             for (auto& node : ast) {
                 evaluator.evaluate(node.get());

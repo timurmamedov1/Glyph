@@ -1,0 +1,10 @@
+global
+global
+block
+outer
+outer
+100
+2
+late global
+true
+false

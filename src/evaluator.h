@@ -80,8 +80,7 @@ Environment* closureOf(const Value& v) {
     return fn ? fn->closure : nullptr;
 }
 
-// linked scope chain. each environment has a pointer to its parent,
-// so variable lookups walk up the chain until they find the name.
+// linked scope chain. each environment has a pointer to its parent.
 // raw pointers bc the Heap owns every environment and frees them once
 // theyre unreachable
 class Environment {
@@ -96,20 +95,25 @@ public:
         variables[name] = value;
     }
 
-    // walks the parent chain looking for where the variable was defined
+    // the resolver already picked which environment a variable lives in, so
+    // these only look here and dont walk the chain
     Value get(const std::string& name, int line) {
         auto it = variables.find(name);
         if (it != variables.end()) return it->second;
-        if (parent) return parent->get(name, line);
         throw GlyphError(line, "Undefined variable '" + name + "'.");
     }
 
-    // walks the chain and updates the variable where it was originally defined
     void set(const std::string& name, const Value& value, int line) {
         auto it = variables.find(name);
         if (it != variables.end()) { it->second = value; return; }
-        if (parent) { parent->set(name, value, line); return; }
         throw GlyphError(line, "Undefined variable '" + name + "'.");
+    }
+
+    // the environment depth scopes up the chain
+    Environment* ancestor(int depth) {
+        Environment* env = this;
+        for (int i = 0; i < depth; i++) env = env->parent;
+        return env;
     }
 };
 
@@ -182,13 +186,18 @@ class Evaluator {
 public:
     Heap heap; // declared first so its built before environment allocates from it
     Environment* environment;
+    Environment* globals; // where unresolved (depth -1) variables live
     // gc roots besides environment. savedScopes are the scopes enclosing blocks
     // and calls will swap back to (still live, just not current), tempRoots are
     // envs held in c++ locals that nothing else points at yet
     std::vector<Environment*> savedScopes;
     std::vector<Environment*> tempRoots;
 
-    Evaluator() : environment(heap.allocate(nullptr)) {}
+    Evaluator() : environment(heap.allocate(nullptr)), globals(environment) {}
+
+    Environment* scopeAt(int depth) {
+        return depth < 0 ? globals : environment->ancestor(depth);
+    }
 
     // swaps in a new current scope and swaps the old one back when it goes
     // out of scope. RAII so a ReturnValue or GlyphError unwinding thru here
@@ -226,6 +235,7 @@ public:
     // pending is the parent of an env about to be allocated. for a call thats
     // the callees closure, which might only be referenced from a c++ local
     void collectGarbage(Environment* pending = nullptr) {
+        heap.mark(globals);
         heap.mark(environment);
         for (auto* env : savedScopes) heap.mark(env);
         for (auto* env : tempRoots) heap.mark(env);
@@ -337,9 +347,9 @@ public:
             throw GlyphError(unary->line, "Unknown unary operator.");
         }
 
-        // variable lookup
+        // variable lookup, in the scope the resolver picked
         if (auto* id = dynamic_cast<Identifier*>(node))
-            return environment->get(id->name, id->line);
+            return scopeAt(id->depth)->get(id->name, id->line);
 
         // let declaration
         if (auto* let = dynamic_cast<LetStatement*>(node)) {
@@ -348,10 +358,10 @@ public:
             return nullptr;
         }
 
-        // assignment (walks the scope chain to find where it was defined)
+        // assignment, same scope picking as lookup
         if (auto* assign = dynamic_cast<Assignment*>(node)) {
             Value val = evaluate(assign->value.get());
-            environment->set(assign->name, val, assign->line);
+            scopeAt(assign->depth)->set(assign->name, val, assign->line);
             return nullptr;
         }
 

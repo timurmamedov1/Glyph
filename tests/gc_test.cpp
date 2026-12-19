@@ -3,6 +3,7 @@
 // closures survive, and errors dont leave dead scopes rooted. missing roots
 // get caught by make sanitize instead (GC_STRESS + asan), not here
 #include "../src/evaluator.h"
+#include "../src/resolver.h"
 #include <iostream>
 
 int failures = 0;
@@ -22,6 +23,8 @@ void run(Evaluator& ev, const std::string& source) {
     Lexer lexer(source);
     Parser parser(lexer.tokenize());
     asts.push_back(parser.parse());
+    Resolver resolver;
+    resolver.resolve(asts.back());
     for (auto& node : asts.back()) {
         ev.evaluate(node.get());
     }

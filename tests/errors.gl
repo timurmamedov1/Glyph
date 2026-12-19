@@ -15,3 +15,12 @@
 
 // Return outside function (parse error):
 // return 5;
+
+// Local read in its own initializer (resolver error):
+// { let a = 1; { let a = a; } }
+
+// Local declared twice in the same scope (resolver error):
+// { let x = 1; let x = 2; }
+
+// Local function called before its declaration has run (hoisted name, no value yet):
+// { f(); fn f() {} }
